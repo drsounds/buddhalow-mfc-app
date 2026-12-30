@@ -89,6 +89,4 @@ try {
 }
 finally {
     foreach ($process in $mfc, $port) { if ($process -and -not $process.HasExited) { $process.Kill() } }
-    # TEMPORARY: show the screenshots in the log.
-    foreach ($image in Get-ChildItem "$Output/*.png") { Write-Host "IMG $($image.Name) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($image)))" }
 }
