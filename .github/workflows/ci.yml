@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # This image has Visual Studio 2022 with MFC.
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      # Only the Debug configuration compiles: BuddhalowObject.cpp uses AssertValid and Dump of CObject without _DEBUG.
+      # The project asks for Visual Studio 2017 and a Windows SDK of that time. MFC is linked statically, so that the
+      # application runs without the Visual C++ Redistributable.
+      - name: Build
+        run: >
+          msbuild Buddhalow/Buddhalow.vcxproj /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=v143
+          /p:WindowsTargetPlatformVersion=10.0 /p:UseOfMfc=Static "/p:SolutionDir=$PWD/" "/p:OutDir=$PWD/publish/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Buddhalow-MFC-win-x64
+          path: publish/Buddhalow.exe
+          if-no-files-found: error
+
+  # Runs this application and the .NET port next to each other, and fails if they differ.
+  compatibility:
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Buddhalow-MFC-win-x64
+          path: mfc
+      - name: Download the latest release of the port
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo drsounds/buddhalow-mfc-app-net --pattern '*-win-x64.zip' --output port.zip
+          Expand-Archive port.zip port
+      - name: Compare the applications
+        run: ./tools/compatibility-test.ps1 -MfcExecutable mfc/Buddhalow.exe -PortExecutable port/Buddhalow.exe -Output results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compatibility
+          path: results
+
+  # Creates a release for each new FILEVERSION of Buddhalow.rc.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Buddhalow-MFC-win-x64
+          path: publish
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(iconv -f UTF-16 -t UTF-8 Buddhalow/Buddhalow.rc | sed -n 's/^ *FILEVERSION \([0-9,]*\).*/\1/p' | tr , .)
+          test -n "$version"
+          tag="v$version"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists."
+            exit 0
+          fi
+          archive="Buddhalow-MFC-$version-win-x64.zip"
+          (cd publish && zip "../$archive" Buddhalow.exe)
+          gh release create "$tag" "$archive" --target "$GITHUB_SHA" --title "Buddhalow (MFC) $version" --generate-notes
