@@ -16,11 +16,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: microsoft/setup-msbuild@v2
+      # Only the Debug configuration compiles: BuddhalowObject.cpp uses AssertValid and Dump of CObject without _DEBUG.
       # The project asks for Visual Studio 2017 and a Windows SDK of that time. MFC is linked statically, so that the
       # application runs without the Visual C++ Redistributable.
       - name: Build
         run: >
-          msbuild Buddhalow/Buddhalow.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+          msbuild Buddhalow/Buddhalow.vcxproj /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=v143
           /p:WindowsTargetPlatformVersion=10.0 /p:UseOfMfc=Static "/p:SolutionDir=$PWD/" "/p:OutDir=$PWD/publish/"
       - uses: actions/upload-artifact@v4
         with:
