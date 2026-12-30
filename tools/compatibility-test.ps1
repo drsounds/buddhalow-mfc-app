@@ -160,8 +160,6 @@ function Compare-Bitmap($first, $second) {
     $count
 }
 
-trap { Write-Host "HEX $([Convert]::ToHexString([IO.File]::ReadAllBytes($file)))" # TEMPORARY
-foreach ($image in Get-ChildItem "$Output/*.png") { Write-Host "IMG $($image.Name) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($image)))" }; break } # TEMPORARY
 $mfc = Test-Application $MfcExecutable 'mfc'
 $port = Test-Application $PortExecutable 'port'
 
@@ -181,8 +179,6 @@ if ($env:GITHUB_STEP_SUMMARY) { $table | Add-Content $env:GITHUB_STEP_SUMMARY }
 
 $different = @($rows | Where-Object { -not $_.Same })
 foreach ($row in $different) { Write-Host "::error::$($row.Check): MFC has '$($row.MFC)', the port has '$($row.Port)'." }
-Write-Host "HEX $([Convert]::ToHexString([IO.File]::ReadAllBytes($file)))" # TEMPORARY
-foreach ($image in Get-ChildItem "$Output/*.png") { Write-Host "IMG $($image.Name) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($image)))" } # TEMPORARY
 if ($different.Count -gt 0) {
     Write-Host "The port differs from the MFC application in $($different.Count) of $($rows.Count) checks."
     exit 1
