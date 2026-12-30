@@ -99,11 +99,26 @@ void BuddhalowObject::AssertValid() const
 
 void BuddhalowObject::Serialize(CArchive& ar)
 {
+	// The identifier, the bounds, and the child objects from the topmost one down
 	if (ar.IsStoring())
-	{	// storing code
+	{
+		ar << this->identifier << this->bounds;
+		ar.WriteCount(this->objects->GetCount());
+		POSITION pos = this->objects->GetHeadPosition();
+		while (pos) {
+			this->objects->GetNext(pos)->Serialize(ar);
+		}
 	}
 	else
-	{	// loading code
+	{
+		ar >> this->identifier >> this->bounds;
+		this->objects->RemoveAll();
+		DWORD_PTR count = ar.ReadCount();
+		while (count-- > 0) {
+			BuddhalowObject *object = new BuddhalowObject();
+			this->objects->AddTail(object);
+			object->Serialize(ar);
+		}
 	}
 }
 

@@ -117,7 +117,6 @@ function Test-Application($path, $name) {
         [void][Native]::ClientToScreen([Native]::GetWindow($child, 5), [ref]$origin)
         $x = $origin.X; $y = $origin.Y
         $drawings = [ordered]@{}
-        $away = 700, 500
         Invoke-Mouse @(, @(20, 124))
         Invoke-Mouse @(@(($x + 30), ($y + 30)), @(($x + 60), ($y + 60)), @(($x + 130), ($y + 110)))
         Invoke-Mouse @(@(($x + 90), ($y + 70)), @(($x + 100), ($y + 90)), @(($x + 200), ($y + 170)))
@@ -132,14 +131,20 @@ function Test-Application($path, $name) {
             Send-Keys "$file{ENTER}" 2
             if (-not (Test-Path $file)) { throw 'The MFC application did not save the document.' }
         }
-        else {
-            Send-Keys '^o' 2
-            Send-Keys "$file{ENTER}" 2
-        }
+        # Both applications open the file again, and must show the same objects.
+        Send-Keys '^{F4}'
+        Send-Keys '^o' 2
+        Send-Keys "$file{ENTER}" 2
         [void](Get-Screen 0 0 900 600 "$name-file")
+        $child = [Native]::ActiveChild($frame)
+        if ($child -eq 0) { throw "$name did not open the file." }
+        $origin = [Native+Point]::new()
+        [void][Native]::ClientToScreen([Native]::GetWindow($child, 5), [ref]$origin)
+        $drawings['The opened file'] = Get-Screen $origin.X $origin.Y 240 200 "$name-opened"
         Add-State $result $process 'File'
     }
     finally {
+        [void](Get-Screen 0 0 900 600 "$name-last")
         if (-not $process.HasExited) { $process.Kill() }
     }
     @{ State = $result; Drawings = $drawings }
@@ -155,6 +160,8 @@ function Compare-Bitmap($first, $second) {
     $count
 }
 
+trap { Write-Host "HEX $([Convert]::ToHexString([IO.File]::ReadAllBytes($file)))" # TEMPORARY
+foreach ($image in Get-ChildItem "$Output/*.png") { Write-Host "IMG $($image.Name) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($image)))" }; break } # TEMPORARY
 $mfc = Test-Application $MfcExecutable 'mfc'
 $port = Test-Application $PortExecutable 'port'
 
@@ -172,11 +179,9 @@ $table += $rows | ForEach-Object { "| $($_.Check) | $($_.MFC) | $($_.Port) | $(i
 $table | Write-Host
 if ($env:GITHUB_STEP_SUMMARY) { $table | Add-Content $env:GITHUB_STEP_SUMMARY }
 
-if ((Get-Item $file).Length -eq 0) {
-    Write-Host '::warning::The MFC application saves empty files, because CBuddhalowDoc::Serialize is empty. This test cannot compare the content.'
-}
 $different = @($rows | Where-Object { -not $_.Same })
 foreach ($row in $different) { Write-Host "::error::$($row.Check): MFC has '$($row.MFC)', the port has '$($row.Port)'." }
+Write-Host "HEX $([Convert]::ToHexString([IO.File]::ReadAllBytes($file)))" # TEMPORARY
 foreach ($image in Get-ChildItem "$Output/*.png") { Write-Host "IMG $($image.Name) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($image)))" } # TEMPORARY
 if ($different.Count -gt 0) {
     Write-Host "The port differs from the MFC application in $($different.Count) of $($rows.Count) checks."
