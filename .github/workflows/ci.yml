@@ -29,7 +29,7 @@ jobs:
           path: publish/Buddhalow.exe
           if-no-files-found: error
 
-  # Saves a document with this application and opens it in the .NET port.
+  # Runs this application and the .NET port next to each other, and fails if they differ.
   compatibility:
     needs: build
     runs-on: windows-2022
@@ -45,7 +45,7 @@ jobs:
         run: |
           gh release download --repo drsounds/buddhalow-mfc-app-net --pattern '*-win-x64.zip' --output port.zip
           Expand-Archive port.zip port
-      - name: Save with MFC and open with .NET
+      - name: Compare the applications
         run: ./tools/compatibility-test.ps1 -MfcExecutable mfc/Buddhalow.exe -PortExecutable port/Buddhalow.exe -Output results
       - uses: actions/upload-artifact@v4
         if: always()
